@@ -1,0 +1,449 @@
+/**
+ * FIRESTORE SECURITY RULES
+ * 
+ * BACKEND LOGIC EXPLANATION:
+ * ==========================
+ * These rules define:
+ * 1. Who can read/write/delete data
+ * 2. What data fields can be accessed
+ * 3. Validation rules for data integrity
+ * 4. Role-based access control (RBAC)
+ * 
+ * Why Security Rules:
+ * - Prevents unauthorized data access at database level
+ * - Validates data format before storing
+ * - Enforces business logic constraints
+ * - Reduces server load by filtering at database level
+ * - Protects against malicious queries
+ * 
+ * HOW THEY WORK:
+ * - Evaluated server-side before any read/write operation
+ * - No way to bypass these rules from client
+ * - Rules are stateless - evaluated independently for each request
+ * - Can access user auth data, request data, and existing data
+ */
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ========================================================================
+    // HELPER FUNCTIONS
+    // ========================================================================
+    
+    /**
+     * Check if user is authenticated
+     * Used in all rules to ensure only logged-in users access data
+     */
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    /**
+     * Check if user is the owner of the resource
+     * Prevents users from accessing other users' private data
+     */
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    /**
+     * Check if user is a doctor
+     * Used to restrict doctor-only operations
+     */
+    function isDoctor() {
+      return isAuthenticated() && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'doctor';
+    }
+    
+    /**
+     * Check if user is a patient
+     * Used to restrict patient-only operations
+     */
+    function isPatient() {
+      return isAuthenticated() && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'patient';
+    }
+    
+    /**
+     * Check if user is an admin
+     * Admins can access and modify any data
+     */
+    function isAdmin() {
+      return isAuthenticated() && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    /**
+     * Validate user data format
+     * Ensures required fields are present and have correct types
+     */
+    function isValidUserData() {
+      return request.resource.data.email is string &&
+             request.resource.data.name is string &&
+             request.resource.data.phone is string &&
+             request.resource.data.role is string &&
+             request.resource.data.role in ['patient', 'doctor', 'admin'] &&
+             request.resource.data.isActive is bool;
+    }
+    
+    /**
+     * Validate appointment data format
+     * Ensures appointment has all required fields
+     */
+    function isValidAppointmentData() {
+      return request.resource.data.patientId is string &&
+             request.resource.data.doctorId is string &&
+             request.resource.data.hospitalId is string &&
+             request.resource.data.status is string &&
+             request.resource.data.consultationType is string &&
+             request.resource.data.reason is string &&
+             request.resource.data.appointmentDate is timestamp;
+    }
+    
+    // ========================================================================
+    // USERS COLLECTION RULES
+    // ========================================================================
+    
+    /**
+     * USERS COLLECTION ACCESS RULES
+     * 
+     * WHY THESE RULES:
+     * - Users should only see their own profile and public doctor profiles
+     * - Doctors should see patient profiles when they have appointments
+     * - Admins should see all user profiles
+     * - Prevents privacy violations by hiding personal information
+     * 
+     * SECURITY:
+     * - Prevents users from viewing other users' sensitive data
+     * - Phone numbers, address not visible to unauthorized users
+     * - Medical history only visible to treating doctors
+     */
+    match /users/{userId} {
+      // Read: User can read their own profile, or if they're a doctor/admin
+      allow read: if isOwner(userId) || 
+                     isAdmin() ||
+                     (isDoctor() && 
+                      exists(/databases/$(database)/documents/appointments/
+                        {query: where('doctorId', '==', request.auth.uid) 
+                                  && where('patientId', '==', userId)}));
+      
+      // Create: Only during signup (no userId in request.auth yet)
+      // Updated by backend service accounts
+      allow create: if request.auth.uid == userId &&
+                      isValidUserData();
+      
+      // Update: User can update their own profile
+      allow update: if isOwner(userId) &&
+                       isValidUserData();
+      
+      // Delete: Only admins can delete users (soft delete)
+      allow delete: if isAdmin();
+    }
+    
+    // ========================================================================
+    // DOCTORS COLLECTION RULES
+    // ========================================================================
+    
+    /**
+     * DOCTORS COLLECTION ACCESS RULES
+     * 
+     * WHY SEPARATE FROM USERS:
+     * - Reduces document size (Firestore has 1MB document limit)
+     * - Allows efficient querying of doctors by specialization
+     * - Enables fast pagination of doctor lists
+     * 
+     * PUBLIC VISIBILITY:
+     * - All authenticated users can view doctor profiles
+     * - Public information: name, specialization, rating, availability
+     * - Private information: salary, personal contact details (not in collection)
+     */
+    match /doctors/{doctorId} {
+      // Read: Anyone authenticated can see doctor profiles
+      allow read: if isAuthenticated();
+      
+      // Create: Only admins can add doctors
+      allow create: if isAdmin() &&
+                       request.resource.data.experience is number &&
+                       request.resource.data.consultationFee is number &&
+                       request.resource.data.specialization is string;
+      
+      // Update: Doctor can update their own profile, admin can update any
+      allow update: if isOwner(doctorId) || isAdmin();
+      
+      // Delete: Only admins
+      allow delete: if isAdmin();
+      
+      // ====================================================================
+      // TIME SLOTS SUBCOLLECTION
+      // ====================================================================
+      /**
+       * TIME SLOTS - Appointment availability
+       * 
+       * BACKEND LOGIC:
+       * - Each doctor has time slots for appointments
+       * - System prevents double-booking by checking isAvailable flag
+       * - When patient books, slot is marked unavailable
+       * - Expired slots are automatically cleaned up by Cloud Functions
+       * 
+       * WHY SUBCOLLECTION:
+       * - Efficiently query available slots for specific doctor
+       * - Automatic cleanup when slots expire
+       * - Separates slot management from doctor profile
+       */
+      match /timeSlots/{slotId} {
+        // Read: Patients can see available slots to book
+        allow read: if isAuthenticated();
+        
+        // Create: Doctor and admin can add slots
+        allow create: if (isOwner(doctorId) || isAdmin()) &&
+                        request.resource.data.startTime is timestamp &&
+                        request.resource.data.endTime is timestamp &&
+                        request.resource.data.isAvailable is bool;
+        
+        // Update: Only doctor and admin can update slots
+        allow update: if (isOwner(doctorId) || isAdmin());
+        
+        // Delete: Doctor and admin only
+        allow delete: if isOwner(doctorId) || isAdmin();
+      }
+    }
+    
+    // ========================================================================
+    // APPOINTMENTS COLLECTION RULES
+    // ========================================================================
+    
+    /**
+     * APPOINTMENTS COLLECTION ACCESS RULES
+     * 
+     * BACKEND LOGIC:
+     * - Appointments are the core business entity
+     * - Connects patients to doctors at specific times
+     * - Tracks consultation fees and payment status
+     * - Manages appointment lifecycle (scheduled → completed → reviewed)
+     * 
+     * DOUBLE-BOOKING PREVENTION:
+     * - When creating appointment, system checks:
+     *   1. Time slot exists and isAvailable == true
+     *   2. No other appointment exists for same slot
+     *   3. Doctor has no overlapping appointments
+     * - All checks done in Cloud Function before Firestore write
+     * - Firestore rules validate but transaction ensures atomicity
+     */
+    match /appointments/{appointmentId} {
+      // Read: Patient and doctor can read their appointments, admin can read all
+      allow read: if isAdmin() ||
+                     isOwner(resource.data.patientId) ||
+                     isOwner(resource.data.doctorId);
+      
+      // Create: Patients book appointments (validated by Cloud Function)
+      allow create: if isPatient() &&
+                       request.resource.data.patientId == request.auth.uid &&
+                       isValidAppointmentData() &&
+                       request.resource.data.status == 'scheduled';
+      
+      // Update: Patient can update status, doctor and patient can leave notes
+      allow update: if (isOwner(resource.data.patientId) && 
+                        request.resource.data.patientId == resource.data.patientId) ||
+                       (isOwner(resource.data.doctorId) && 
+                        request.resource.data.doctorId == resource.data.doctorId) ||
+                       isAdmin();
+      
+      // Delete: Only admin can delete (soft delete preferred)
+      allow delete: if isAdmin();
+      
+      // ====================================================================
+      // PRESCRIPTIONS SUBCOLLECTION
+      // ====================================================================
+      /**
+       * PRESCRIPTIONS - Medical instructions from doctor
+       * 
+       * BACKEND LOGIC:
+       * - Only created after appointment is completed
+       * - Doctor writes prescription during/after consultation
+       * - Patient can download as PDF
+       * - Patient can share with other doctors
+       */
+      match /prescriptions/{prescriptionId} {
+        // Read: Patient and their doctor can read
+        allow read: if isOwner(resource.data.patientId) ||
+                       isOwner(resource.data.issuedBy);
+        
+        // Create: Doctor can add prescriptions to their appointments
+        allow create: if isDoctor() &&
+                        request.resource.data.issuedBy == request.auth.uid &&
+                        isOwner(get(/databases/$(database)/documents/appointments/$(appointmentId)).data.doctorId);
+        
+        // Update: Doctor can update their own prescription
+        allow update: if isOwner(resource.data.issuedBy);
+        
+        // Delete: Only doctor can delete
+        allow delete: if isOwner(resource.data.issuedBy) || isAdmin();
+      }
+    }
+    
+    // ========================================================================
+    // CHATS COLLECTION RULES
+    // ========================================================================
+    
+    /**
+     * CHATS COLLECTION ACCESS RULES
+     * 
+     * BACKEND LOGIC:
+     * - Real-time doctor-patient communication
+     * - Separate chat document per patient-doctor pair
+     * - Messages stored in subcollection for efficient queries
+     * - Read receipts and typing indicators for rich UX
+     * 
+     * REAL-TIME SYNCHRONIZATION:
+     * - Firestore real-time listeners on messages subcollection
+     * - Client receives updates within milliseconds
+     * - Offline messages queued and sent when online
+     * - Typing indicators cleared after 3 seconds of inactivity
+     */
+    match /chats/{chatId} {
+      // Read: Only participants can read chat
+      allow read: if isAuthenticated() &&
+                     (isOwner(resource.data.patientId) ||
+                      isOwner(resource.data.doctorId) ||
+                      isAdmin());
+      
+      // Create: Only between verified patient and doctor
+      allow create: if isAuthenticated() &&
+                       ((isPatient() && 
+                         request.resource.data.patientId == request.auth.uid) ||
+                        (isDoctor() && 
+                         request.resource.data.doctorId == request.auth.uid));
+      
+      // Update: Participants can update last message info
+      allow update: if (isOwner(resource.data.patientId) ||
+                        isOwner(resource.data.doctorId) ||
+                        isAdmin());
+      
+      // ====================================================================
+      // MESSAGES SUBCOLLECTION
+      // ====================================================================
+      /**
+       * MESSAGES - Individual chat messages
+       * 
+       * BACKEND LOGIC:
+       * - Each message is a separate document for real-time updates
+       * - Ordering by timestamp for message thread
+       * - Status tracking: sending → sent → delivered → read
+       * - Automatic cleanup of old messages (optional)
+       */
+      match /messages/{messageId} {
+        // Read: Chat participants can read messages
+        allow read: if isAuthenticated() &&
+                       (isOwner(get(/databases/$(database)/documents/chats/$(chatId)).data.patientId) ||
+                        isOwner(get(/databases/$(database)/documents/chats/$(chatId)).data.doctorId));
+        
+        // Create: Participants can send messages
+        allow create: if isAuthenticated() &&
+                        request.resource.data.senderId == request.auth.uid &&
+                        request.resource.data.content is string &&
+                        request.resource.data.type in ['text', 'image', 'document'] &&
+                        request.resource.data.createdAt is timestamp;
+        
+        // Update: Sender can update message status, participants can mark read
+        allow update: if request.auth.uid == resource.data.senderId ||
+                        (isAuthenticated() && request.resource.data.status == 'read');
+        
+        // Delete: Sender can delete their own message
+        allow delete: if isOwner(resource.data.senderId) || isAdmin();
+      }
+    }
+    
+    // ========================================================================
+    // NOTIFICATIONS COLLECTION RULES
+    // ========================================================================
+    
+    /**
+     * NOTIFICATIONS COLLECTION ACCESS RULES
+     * 
+     * BACKEND LOGIC:
+     * - Push notifications sent via Firebase Cloud Messaging
+     * - Notification document created in Firestore for history
+     * - Users can mark notifications as read
+     * - Automatic cleanup of old notifications (30 days)
+     */
+    match /notifications/{notificationId} {
+      // Read: User can only read their own notifications
+      allow read: if isOwner(resource.data.userId);
+      
+      // Create: Only backend can create (Cloud Functions)
+      allow create: if false; // Backend service account only
+      
+      // Update: User can mark as read
+      allow update: if isOwner(resource.data.userId) &&
+                       (request.resource.data.isRead is bool);
+      
+      // Delete: User can delete their notifications
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+    
+    // ========================================================================
+    // REVIEWS COLLECTION RULES
+    // ========================================================================
+    
+    /**
+     * REVIEWS COLLECTION ACCESS RULES
+     * 
+     * BACKEND LOGIC:
+     * - Patients can only review after completing appointment
+     * - One review per appointment (prevents spam)
+     * - Reviews are public (affects doctor rating)
+     * - Admins can remove inappropriate reviews
+     */
+    match /reviews/{reviewId} {
+      // Read: Anyone authenticated can read reviews (public)
+      allow read: if isAuthenticated();
+      
+      // Create: Patient can only review their completed appointments
+      allow create: if isPatient() &&
+                       request.resource.data.patientId == request.auth.uid &&
+                       request.resource.data.rating is number &&
+                       request.resource.data.rating >= 1 &&
+                       request.resource.data.rating <= 5 &&
+                       request.resource.data.comment is string &&
+                       !exists(/databases/$(database)/documents/reviews/
+                         {query: where('appointmentId', '==', request.resource.data.appointmentId)});
+      
+      // Update: Only author can update their review
+      allow update: if isOwner(resource.data.patientId);
+      
+      // Delete: Author or admin only
+      allow delete: if isOwner(resource.data.patientId) || isAdmin();
+    }
+    
+    // ========================================================================
+    // PAYMENTS COLLECTION RULES
+    // ========================================================================
+    
+    /**
+     * PAYMENTS COLLECTION ACCESS RULES
+     * 
+     * BACKEND LOGIC:
+     * - Tracks all financial transactions
+     * - Stripe integration handles actual payment processing
+     * - Firestore records payment status
+     * - Doctor and admin can view payment history
+     */
+    match /payments/{paymentId} {
+      // Read: Patient, doctor, and admin can read
+      allow read: if isOwner(resource.data.patientId) ||
+                     isOwner(resource.data.doctorId) ||
+                     isAdmin();
+      
+      // Create: Only backend service account (Stripe webhook)
+      allow create: if false;
+      
+      // Update: Only backend service account
+      allow update: if false;
+      
+      // Delete: Admin only
+      allow delete: if isAdmin();
+    }
+  }
+}

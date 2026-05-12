@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Hospital Scheduler",
+    "slug": "hospital-scheduler",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTabletMode": true,
+      "bundleIdentifier": "com.hospitalscheduler.app"
+    },
+    "android": {
+      "package": "com.hospitalscheduler.app"
+    },
+    "web": {},
+    "scheme": "hospitalscheduler",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#2563EB"
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "extra": {
+      "supabaseUrl": "https://wwfakuvwixuelkydtgen.supabase.co",
+      "supabaseAnonKey": "YOUR_SUPABASE_ANON_KEY"
+    }
+  }
+}
