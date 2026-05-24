@@ -1,4 +1,4 @@
-export type UserRole = 'patient' | 'doctor' | 'admin';
+export type UserRole = 'patient' | 'doctor' | 'admin' | 'superadmin';
 
 export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
 
@@ -8,6 +8,17 @@ export interface AppUser {
   full_name: string;
   role: UserRole;
   avatar_url?: string | null;
+  created_at?: string;
+  last_sign_in_at?: string | null;
+}
+
+export interface UserActivity {
+  id: string;
+  user_id: string;
+  action: 'signed_in' | 'signed_out' | 'signed_up' | 'admin_created' | string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  users?: Pick<AppUser, 'full_name' | 'email' | 'role'> | Pick<AppUser, 'full_name' | 'email' | 'role'>[] | null;
 }
 
 export interface DoctorProfile {
