@@ -7,8 +7,10 @@ interface Props {
   value: string;
   onChangeText: (v: string) => void;
   secureTextEntry?: boolean;
-  keyboardType?: 'default' | 'email-address';
+  keyboardType?: 'default' | 'email-address' | 'numeric' | 'decimal-pad';
   error?: string;
+  multiline?: boolean;
+  numberOfLines?: number;
 }
 
 export function AppInput({
@@ -18,6 +20,8 @@ export function AppInput({
   secureTextEntry = false,
   keyboardType = 'default',
   error,
+  multiline = false,
+  numberOfLines,
 }: Props) {
   return (
     <View style={{ marginBottom: spacing.md }}>
@@ -29,6 +33,8 @@ export function AppInput({
         onChangeText={onChangeText}
         secureTextEntry={secureTextEntry}
         keyboardType={keyboardType}
+        multiline={multiline}
+        numberOfLines={numberOfLines}
         style={{
           borderWidth: 1,
           borderColor: error ? colors.danger : '#CBD5E1',
@@ -38,6 +44,8 @@ export function AppInput({
           fontFamily: typography.bodyRegular,
           color: colors.textPrimary,
           backgroundColor: '#FFFFFF',
+          minHeight: multiline ? 96 : undefined,
+          textAlignVertical: multiline ? 'top' : 'center',
         }}
       />
       {!!error && (

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { getCurrentUserProfile, getSession, signIn, signOut, signUp } from '@services/supabaseAuthService';
+import { router } from 'expo-router';
+import { getCurrentUserProfile, getSession, signIn, signOut, signUp, signUpDoctor } from '@services/supabaseAuthService';
 import { useSessionStore } from '@store/useSessionStore';
 import type { UserRole } from '@app-types/domain';
 
@@ -59,12 +60,21 @@ export function useSignUp() {
   });
 }
 
+export function useDoctorSignUp() {
+  return useMutation({
+    mutationFn: signUpDoctor,
+  });
+}
+
 export function useSignOut() {
   const setUser = useSessionStore((s) => s.setUser);
 
   return useMutation({
     mutationFn: signOut,
-    onSuccess: () => setUser(null),
+    onSuccess: () => {
+      setUser(null);
+      router.replace('/(auth)/login');
+    },
   });
 }
 

@@ -55,3 +55,48 @@ export async function createAdmin(input: { email: string; password: string; full
 
   return data;
 }
+
+export async function createUser(input: { email: string; password: string; fullName: string }) {
+  const { data, error } = await supabase.functions.invoke('create-user', {
+    body: input,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (data?.error) {
+    throw new Error(data.error);
+  }
+
+  return data;
+}
+
+export async function createDoctor(input: {
+  email: string;
+  password: string;
+  fullName: string;
+  specialization: string;
+  experienceYears: number;
+  hospitalName: string;
+  qualifications: string[];
+  consultationFee: number;
+  consultationDays: string[];
+  consultationTime: string;
+  rating: number;
+  reviewCount: number;
+}) {
+  const { data, error } = await supabase.functions.invoke('create-doctor', {
+    body: input,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (data?.error) {
+    throw new Error(data.error);
+  }
+
+  return data;
+}

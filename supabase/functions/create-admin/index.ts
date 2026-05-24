@@ -76,6 +76,15 @@ Deno.serve(async (req) => {
       throw new Error(upsertError.message);
     }
 
+    await adminClient.from('admins').upsert({
+      id: created.user.id,
+      email,
+      full_name: fullName,
+      role: 'admin',
+      created_by: requesterData.user.id,
+      updated_at: new Date().toISOString(),
+    });
+
     await adminClient.from('user_activity').insert({
       user_id: created.user.id,
       action: 'admin_created',

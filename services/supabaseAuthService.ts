@@ -8,6 +8,18 @@ interface SignUpInput {
   role: UserRole;
 }
 
+interface DoctorSignUpInput extends SignUpInput {
+  specialization: string;
+  experienceYears: number;
+  hospitalName: string;
+  qualifications: string[];
+  consultationFee: number;
+  consultationDays: string[];
+  consultationTime: string;
+  rating: number;
+  reviewCount: number;
+}
+
 export async function signUp(input: SignUpInput) {
   assertSupabaseConfigured();
 
@@ -35,6 +47,71 @@ export async function signUp(input: SignUpInput) {
       role: input.role,
     });
     await logActivity(data.user.id, 'signed_up');
+  }
+
+  return data;
+}
+
+export async function signUpDoctor(input: DoctorSignUpInput) {
+  const data = await signUp({
+    email: input.email,
+    password: input.password,
+    fullName: input.fullName,
+    role: 'doctor',
+  });
+
+  if (!data.user) {
+    return data;
+  }
+
+  const { data: hospital, error: hospitalError } = await supabase
+    .from('hospitals')
+    .upsert(
+      {
+        name: input.hospitalName,
+        address: 'Not provided',
+        city: 'Not provided',
+      },
+      { onConflict: 'name' }
+    )
+    .select('id')
+    .single();
+
+  if (hospitalError) {
+    throw new Error(hospitalError.message);
+  }
+
+  const { data: doctor, error: doctorError } = await supabase
+    .from('doctors')
+    .upsert(
+      {
+        user_id: data.user.id,
+        hospital_id: hospital.id,
+        doctor_name: input.fullName,
+        specialization: input.specialization,
+        experience_years: input.experienceYears,
+        qualifications: input.qualifications,
+        consultation_fee: input.consultationFee,
+        rating: input.rating,
+        review_count: input.reviewCount,
+      },
+      { onConflict: 'user_id' }
+    )
+    .select('id')
+    .single();
+
+  if (doctorError) {
+    throw new Error(doctorError.message);
+  }
+
+  const { error: scheduleError } = await supabase.from('doctor_consultation_schedule').insert({
+    doctor_id: doctor.id,
+    consultation_days: input.consultationDays,
+    consultation_time: input.consultationTime,
+  });
+
+  if (scheduleError) {
+    console.warn('Doctor schedule creation failed:', scheduleError.message);
   }
 
   return data;
@@ -135,9 +212,11 @@ async function syncCurrentUserProfile(input: {
 }
 
 async function logActivity(userId: string, action: string) {
+  const { data: profile } = await supabase.from('users').select('role').eq('id', userId).single();
   const { error } = await supabase.from('user_activity').insert({
     user_id: userId,
     action,
+    metadata: { actor_role: profile?.role ?? null },
   });
 
   if (error) {

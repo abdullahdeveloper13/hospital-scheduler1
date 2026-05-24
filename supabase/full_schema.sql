@@ -42,6 +42,7 @@ create table if not exists public.hospitals (
   longitude double precision,
   created_at timestamptz not null default now()
 );
+create unique index if not exists uq_hospitals_name on public.hospitals (name);
 
 create table if not exists public.doctors (
   id uuid primary key default uuid_generate_v4(),
@@ -53,6 +54,7 @@ create table if not exists public.doctors (
   consultation_fee numeric(10, 2) not null default 0,
   rating numeric(2,1) not null default 0,
   review_count int not null default 0,
+  doctor_name text,
   created_at timestamptz not null default now()
 );
 
@@ -136,12 +138,87 @@ create table if not exists public.user_activity (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.activity_logs (
+  id uuid primary key default uuid_generate_v4(),
+  user_id uuid references public.users(id) on delete set null,
+  actor_role public.user_role,
+  action text not null,
+  entity_type text,
+  entity_id uuid,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.admins (
   id uuid primary key references public.users(id) on delete cascade,
   email text not null unique,
   full_name text not null,
   role public.user_role not null check (role in ('admin', 'superadmin')),
   created_by uuid references public.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.doctor_consultation_schedule (
+  id uuid primary key default uuid_generate_v4(),
+  doctor_id uuid not null references public.doctors(id) on delete cascade,
+  consultation_days text[] not null default '{}',
+  consultation_time text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.doctor_requests (
+  id uuid primary key default uuid_generate_v4(),
+  user_id uuid not null references public.users(id) on delete cascade,
+  doctor_id uuid not null references public.doctors(id) on delete cascade,
+  question text not null,
+  answer text,
+  status text not null default 'pending' check (status in ('pending', 'sent', 'answered')),
+  rating int check (rating between 1 and 5),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  answered_at timestamptz
+);
+
+create table if not exists public.help_tickets (
+  id uuid primary key default uuid_generate_v4(),
+  user_id uuid not null references public.users(id) on delete cascade,
+  subject text not null,
+  message text not null,
+  answer text,
+  status text not null default 'open' check (status in ('open', 'answered', 'closed')),
+  answered_by uuid references public.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  answered_at timestamptz
+);
+
+create table if not exists public.disease_categories (
+  id uuid primary key default uuid_generate_v4(),
+  name text not null unique,
+  description text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.diseases (
+  id uuid primary key default uuid_generate_v4(),
+  category_id uuid not null references public.disease_categories(id) on delete cascade,
+  name text not null,
+  symptoms text[] not null default '{}',
+  description text not null,
+  recommended_specialization text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.reviews_ratings (
+  id uuid primary key default uuid_generate_v4(),
+  request_id uuid not null unique references public.doctor_requests(id) on delete cascade,
+  user_id uuid not null references public.users(id) on delete cascade,
+  doctor_id uuid not null references public.doctors(id) on delete cascade,
+  rating int not null check (rating between 1 and 5),
+  comment text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -159,6 +236,15 @@ create index if not exists idx_users_role_created on public.users (role, created
 create index if not exists idx_user_activity_created on public.user_activity (created_at desc);
 create index if not exists idx_user_activity_user_created on public.user_activity (user_id, created_at desc);
 create index if not exists idx_admins_role_created on public.admins (role, created_at desc);
+create index if not exists idx_activity_logs_created on public.activity_logs (created_at desc);
+create index if not exists idx_activity_logs_role_created on public.activity_logs (actor_role, created_at desc);
+create index if not exists idx_doctor_requests_user_created on public.doctor_requests (user_id, created_at desc);
+create index if not exists idx_doctor_requests_doctor_created on public.doctor_requests (doctor_id, created_at desc);
+create index if not exists idx_doctor_requests_status on public.doctor_requests (status);
+create index if not exists idx_help_tickets_status_created on public.help_tickets (status, created_at desc);
+create index if not exists idx_diseases_category on public.diseases (category_id);
+create index if not exists idx_diseases_specialization on public.diseases (recommended_specialization);
+create index if not exists idx_reviews_ratings_doctor on public.reviews_ratings (doctor_id);
 
 create or replace function public.current_user_role()
 returns public.user_role
@@ -344,6 +430,28 @@ exception
 end;
 $$;
 
+create or replace function public.refresh_doctor_rating(target_doctor_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.doctors
+  set rating = coalesce((
+        select round(avg(rating)::numeric, 1)
+        from public.reviews_ratings
+        where doctor_id = target_doctor_id
+      ), 0),
+      review_count = (
+        select count(*)
+        from public.reviews_ratings
+        where doctor_id = target_doctor_id
+      )
+  where id = target_doctor_id;
+end;
+$$;
+
 alter table public.users enable row level security;
 alter table public.hospitals enable row level security;
 alter table public.doctors enable row level security;
@@ -356,6 +464,13 @@ alter table public.reviews enable row level security;
 alter table public.payments enable row level security;
 alter table public.user_activity enable row level security;
 alter table public.admins enable row level security;
+alter table public.activity_logs enable row level security;
+alter table public.doctor_consultation_schedule enable row level security;
+alter table public.doctor_requests enable row level security;
+alter table public.help_tickets enable row level security;
+alter table public.disease_categories enable row level security;
+alter table public.diseases enable row level security;
+alter table public.reviews_ratings enable row level security;
 
 drop policy if exists "users_role_aware_select" on public.users;
 create policy "users_role_aware_select" on public.users
@@ -373,8 +488,25 @@ with check (auth.uid() = id);
 drop policy if exists "hospitals_public_read" on public.hospitals;
 create policy "hospitals_public_read" on public.hospitals for select using (true);
 
+drop policy if exists "hospitals_authenticated_insert" on public.hospitals;
+create policy "hospitals_authenticated_insert" on public.hospitals
+for insert with check (auth.uid() is not null);
+
 drop policy if exists "doctors_public_read" on public.doctors;
 create policy "doctors_public_read" on public.doctors for select using (true);
+
+drop policy if exists "doctors_doctor_insert" on public.doctors;
+create policy "doctors_doctor_insert" on public.doctors
+for insert with check (user_id = auth.uid() or public.is_admin());
+
+drop policy if exists "doctors_doctor_update" on public.doctors;
+create policy "doctors_doctor_update" on public.doctors
+for update using (user_id = auth.uid() or public.is_admin())
+with check (user_id = auth.uid() or public.is_admin());
+
+drop policy if exists "doctors_admin_delete" on public.doctors;
+create policy "doctors_admin_delete" on public.doctors
+for delete using (public.is_admin());
 
 drop policy if exists "availability_public_read" on public.doctor_availability;
 create policy "availability_public_read" on public.doctor_availability for select using (true);
@@ -480,6 +612,83 @@ drop policy if exists "user_activity_self_insert" on public.user_activity;
 create policy "user_activity_self_insert" on public.user_activity
 for insert with check (auth.uid() = user_id or public.is_admin());
 
+drop policy if exists "activity_logs_role_aware_select" on public.activity_logs;
+create policy "activity_logs_role_aware_select" on public.activity_logs
+for select using (
+  public.is_superadmin()
+  or (
+    public.current_user_role() = 'admin'
+    and actor_role in ('patient', 'doctor')
+  )
+);
+
+drop policy if exists "activity_logs_authenticated_insert" on public.activity_logs;
+create policy "activity_logs_authenticated_insert" on public.activity_logs
+for insert with check (auth.uid() = user_id or public.is_admin());
+
+drop policy if exists "doctor_schedule_public_read" on public.doctor_consultation_schedule;
+create policy "doctor_schedule_public_read" on public.doctor_consultation_schedule
+for select using (true);
+
+drop policy if exists "doctor_schedule_doctor_insert" on public.doctor_consultation_schedule;
+create policy "doctor_schedule_doctor_insert" on public.doctor_consultation_schedule
+for insert with check (
+  exists (select 1 from public.doctors d where d.id = doctor_consultation_schedule.doctor_id and d.user_id = auth.uid())
+);
+
+drop policy if exists "doctor_requests_participants_select" on public.doctor_requests;
+create policy "doctor_requests_participants_select" on public.doctor_requests
+for select using (
+  user_id = auth.uid()
+  or doctor_id in (select d.id from public.doctors d where d.user_id = auth.uid())
+  or public.is_admin()
+);
+
+drop policy if exists "doctor_requests_user_insert" on public.doctor_requests;
+create policy "doctor_requests_user_insert" on public.doctor_requests
+for insert with check (user_id = auth.uid());
+
+drop policy if exists "doctor_requests_participants_update" on public.doctor_requests;
+create policy "doctor_requests_participants_update" on public.doctor_requests
+for update using (
+  user_id = auth.uid()
+  or doctor_id in (select d.id from public.doctors d where d.user_id = auth.uid())
+  or public.is_admin()
+);
+
+drop policy if exists "help_tickets_participants_select" on public.help_tickets;
+create policy "help_tickets_participants_select" on public.help_tickets
+for select using (user_id = auth.uid() or public.is_admin());
+
+drop policy if exists "help_tickets_user_insert" on public.help_tickets;
+create policy "help_tickets_user_insert" on public.help_tickets
+for insert with check (user_id = auth.uid());
+
+drop policy if exists "help_tickets_admin_update" on public.help_tickets;
+create policy "help_tickets_admin_update" on public.help_tickets
+for update using (public.is_admin());
+
+drop policy if exists "disease_categories_public_read" on public.disease_categories;
+create policy "disease_categories_public_read" on public.disease_categories
+for select using (true);
+
+drop policy if exists "diseases_public_read" on public.diseases;
+create policy "diseases_public_read" on public.diseases
+for select using (true);
+
+drop policy if exists "reviews_ratings_participants_select" on public.reviews_ratings;
+create policy "reviews_ratings_participants_select" on public.reviews_ratings
+for select using (
+  user_id = auth.uid()
+  or doctor_id in (select d.id from public.doctors d where d.user_id = auth.uid())
+  or public.is_admin()
+);
+
+drop policy if exists "reviews_ratings_user_upsert" on public.reviews_ratings;
+create policy "reviews_ratings_user_upsert" on public.reviews_ratings
+for all using (user_id = auth.uid())
+with check (user_id = auth.uid());
+
 drop policy if exists "admins_superadmin_select" on public.admins;
 create policy "admins_superadmin_select" on public.admins
 for select using (public.is_superadmin());
@@ -508,3 +717,29 @@ on conflict (id) do update
       full_name = excluded.full_name,
       role = excluded.role,
       updated_at = now();
+
+with categories(name, description) as (
+  values
+    ('Skin Diseases', 'Skin conditions, allergies, infections, and rashes.'),
+    ('Heart Diseases', 'Cardiac symptoms, blood pressure, and heart health.'),
+    ('Dental Diseases', 'Teeth, gums, oral hygiene, and dental pain.')
+)
+insert into public.disease_categories (name, description)
+select name, description from categories
+on conflict (name) do update set description = excluded.description;
+
+insert into public.diseases (category_id, name, symptoms, description, recommended_specialization)
+select dc.id, disease.name, disease.symptoms, disease.description, disease.specialization
+from (
+  values
+    ('Skin Diseases', 'Acne', array['Pimples', 'Redness', 'Oily skin'], 'A common inflammatory skin condition affecting hair follicles.', 'Dermatology'),
+    ('Skin Diseases', 'Eczema', array['Itching', 'Dry skin', 'Rash'], 'A chronic skin condition that causes irritated and itchy patches.', 'Dermatology'),
+    ('Heart Diseases', 'Hypertension', array['Headache', 'Dizziness', 'Chest pressure'], 'High blood pressure that needs monitoring and medical guidance.', 'Cardiology'),
+    ('Heart Diseases', 'Angina', array['Chest pain', 'Shortness of breath', 'Fatigue'], 'Chest discomfort that may indicate reduced blood flow to the heart.', 'Cardiology'),
+    ('Dental Diseases', 'Cavities', array['Toothache', 'Sensitivity', 'Visible holes'], 'Tooth decay caused by bacterial plaque and enamel damage.', 'Dentistry'),
+    ('Dental Diseases', 'Gum Disease', array['Bleeding gums', 'Swelling', 'Bad breath'], 'Inflammation or infection around the gums and supporting tissue.', 'Dentistry')
+) as disease(category_name, name, symptoms, description, specialization)
+join public.disease_categories dc on dc.name = disease.category_name
+where not exists (
+  select 1 from public.diseases d where d.name = disease.name and d.category_id = dc.id
+);

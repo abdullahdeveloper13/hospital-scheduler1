@@ -81,6 +81,22 @@ export default function SignupScreen() {
         <Text style={{ color: colors.textSecondary, fontFamily: typography.bodyRegular, marginBottom: spacing.xl }}>
           Book care, talk to doctors, and keep every visit organized.
         </Text>
+        <Link href="/(auth)/doctor-signup" asChild>
+          <Pressable
+            style={{
+              marginBottom: spacing.lg,
+              padding: spacing.md,
+              borderRadius: radius.md,
+              backgroundColor: '#ECFDF5',
+              borderWidth: 1,
+              borderColor: '#99F6E4',
+            }}
+          >
+            <Text style={{ color: colors.secondary, fontFamily: typography.headingSemiBold }}>
+              Are you a doctor? Sign Up
+            </Text>
+          </Pressable>
+        </Link>
         <Controller
           control={control}
           name="fullName"

@@ -7,9 +7,10 @@ interface Props {
   onPress: () => void;
   loading?: boolean;
   variant?: 'primary' | 'secondary' | 'ghost';
+  disabled?: boolean;
 }
 
-export function AppButton({ title, onPress, loading = false, variant = 'primary' }: Props) {
+export function AppButton({ title, onPress, loading = false, variant = 'primary', disabled = false }: Props) {
   const backgroundColor =
     variant === 'primary' ? colors.primary : variant === 'secondary' ? colors.secondary : 'transparent';
   const textColor = variant === 'ghost' ? colors.primary : '#FFFFFF';
@@ -17,11 +18,13 @@ export function AppButton({ title, onPress, loading = false, variant = 'primary'
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled || loading}
       style={{
         backgroundColor,
         borderRadius: radius.lg,
         paddingVertical: spacing.md,
         alignItems: 'center',
+        opacity: disabled ? 0.6 : 1,
       }}
     >
       {loading ? (

@@ -1,48 +1,47 @@
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { colors, spacing, typography } from '@constants/theme';
+import { Text, View } from 'react-native';
+import { DashboardLayout } from '@components/layout/DashboardLayout';
 import { GlassCard } from '@components/ui/GlassCard';
-import { Skeleton } from '@components/ui/Skeleton';
+import { useSessionStore } from '@store/useSessionStore';
+import { colors, spacing, typography } from '@constants/theme';
 
 export default function HomeTab() {
-  const loading = false;
+  const user = useSessionStore((s) => s.user);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: spacing.lg }}>
+    <DashboardLayout title={`${labelRole(user?.role)} Dashboard`}>
       <Text style={{ fontFamily: typography.headingSemiBold, fontSize: 28, color: colors.textPrimary }}>
-        Find Your Doctor
+        Welcome, {user?.full_name ?? 'User'}
       </Text>
       <Text style={{ marginTop: spacing.sm, fontFamily: typography.bodyRegular, color: colors.textSecondary }}>
-        Search doctors, book appointments, and chat in real-time.
+        Manage healthcare requests, notifications, support, and profile updates from one responsive dashboard.
       </Text>
 
       <View style={{ marginTop: spacing.xl, gap: spacing.md }}>
-        {loading ? (
-          <>
-            <Skeleton height={120} />
-            <Skeleton height={120} />
-          </>
-        ) : (
-          <>
-            <GlassCard>
-              <Text style={{ fontFamily: typography.headingSemiBold, fontSize: 20, color: colors.textPrimary }}>
-                Upcoming Appointment
-              </Text>
-              <Text style={{ marginTop: spacing.sm, color: colors.textSecondary, fontFamily: typography.bodyRegular }}>
-                Dr. Amelia Carter · Cardiology · Tomorrow 10:30 AM
-              </Text>
-            </GlassCard>
-            <GlassCard>
-              <Text style={{ fontFamily: typography.headingSemiBold, fontSize: 20, color: colors.textPrimary }}>
-                Recommended Doctors
-              </Text>
-              <Text style={{ marginTop: spacing.sm, color: colors.textSecondary, fontFamily: typography.bodyRegular }}>
-                Personalized recommendations based on your history and preferences.
-              </Text>
-            </GlassCard>
-          </>
-        )}
+        <GlassCard>
+          <Text style={{ fontFamily: typography.headingSemiBold, fontSize: 20, color: colors.textPrimary }}>
+            Role-based workspace
+          </Text>
+          <Text style={{ marginTop: spacing.sm, color: colors.textSecondary, fontFamily: typography.bodyRegular }}>
+            Your available pages change automatically for users, doctors, admins, and superadmins.
+          </Text>
+        </GlassCard>
+        <GlassCard>
+          <Text style={{ fontFamily: typography.headingSemiBold, fontSize: 20, color: colors.textPrimary }}>
+            Notifications and activity
+          </Text>
+          <Text style={{ marginTop: spacing.sm, color: colors.textSecondary, fontFamily: typography.bodyRegular }}>
+            The header bell tracks unread updates, and admin dashboards expose the correct activity logs.
+          </Text>
+        </GlassCard>
       </View>
-    </ScrollView>
+    </DashboardLayout>
   );
+}
+
+function labelRole(role?: string) {
+  if (role === 'superadmin') return 'Superadmin';
+  if (role === 'admin') return 'Admin';
+  if (role === 'doctor') return 'Doctor';
+  return 'User';
 }
