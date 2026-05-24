@@ -40,29 +40,10 @@ export async function signUp(input: SignUpInput) {
   return data;
 }
 
-const SUPERADMIN_EMAIL = 'ah9343807@gmail.com';
-const SUPERADMIN_PASSWORD = 'Abdullah@123';
-
 export async function signIn(email: string, password: string) {
   assertSupabaseConfigured();
 
-  let { data, error } = await supabase.auth.signInWithPassword({ email, password });
-
-  if (error && isInitialSuperadmin(email, password)) {
-    const created = await signUp({
-      email: SUPERADMIN_EMAIL,
-      password: SUPERADMIN_PASSWORD,
-      fullName: 'abdullah',
-      role: 'superadmin',
-    });
-
-    if (created.session) {
-      data = created as typeof data;
-      error = null;
-    } else {
-      throw new Error('Superadmin account was created. Please verify the email, then sign in again.');
-    }
-  }
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
     throw new Error(error.message);
@@ -79,10 +60,6 @@ export async function signIn(email: string, password: string) {
   }
 
   return data;
-}
-
-function isInitialSuperadmin(email: string, password: string) {
-  return email.trim().toLowerCase() === SUPERADMIN_EMAIL && password === SUPERADMIN_PASSWORD;
 }
 
 export async function signOut() {
