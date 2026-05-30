@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ScrollView, Text, View } from 'react-native';
+import { DashboardLayout } from '@components/layout/DashboardLayout';
 import { getMyAppointments } from '@services/supabaseAppointmentService';
 import { useSessionStore } from '@store/useSessionStore';
 import { colors, spacing, typography } from '@constants/theme';
@@ -16,7 +17,8 @@ export default function AppointmentsTab() {
   });
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: spacing.lg }}>
+    <DashboardLayout>
+      <View style={{ gap: spacing.lg }}>
       <Text style={{ fontFamily: typography.headingSemiBold, fontSize: 26, color: colors.textPrimary }}>Appointments</Text>
       {isLoading ? (
         <Text style={{ marginTop: spacing.md, color: colors.textSecondary }}>Loading appointments...</Text>
@@ -32,6 +34,7 @@ export default function AppointmentsTab() {
           ))}
         </View>
       )}
-    </ScrollView>
+      </View>
+    </DashboardLayout>
   );
 }

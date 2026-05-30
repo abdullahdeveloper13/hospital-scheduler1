@@ -14,7 +14,7 @@ export async function getAdminDashboard(role: AppUser['role']) {
       .from('user_activity')
       .select('id,user_id,action,metadata,created_at,users(full_name,email,role)')
       .order('created_at', { ascending: false })
-      .limit(30),
+      .limit(250),
   ]);
 
   if (usersResult.error) {

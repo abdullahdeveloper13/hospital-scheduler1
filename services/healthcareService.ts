@@ -3,7 +3,6 @@ import type {
   AppNotification,
   AppUser,
   Disease,
-  DiseaseCategory,
   DoctorProfile,
   DoctorRequest,
   HelpTicket,
@@ -134,15 +133,18 @@ export async function markNotificationRead(id: string) {
 }
 
 export async function getDiseases() {
-  const [categoriesResult, diseasesResult] = await Promise.all([
-    supabase.from('disease_categories').select('*').order('name'),
-    supabase.from('diseases').select('*,disease_categories(name)').order('name'),
+  const [diseasesResult, doctorsResult] = await Promise.all([
+    supabase
+      .from('diseases')
+      .select('id,category,disease_name,symptoms,created_at')
+      .order('category', { ascending: true })
+      .order('disease_name', { ascending: true }),
+    getDoctors(),
   ]);
-  if (categoriesResult.error) throw new Error(categoriesResult.error.message);
   if (diseasesResult.error) throw new Error(diseasesResult.error.message);
   return {
-    categories: (categoriesResult.data ?? []) as DiseaseCategory[],
     diseases: (diseasesResult.data ?? []) as Disease[],
+    doctors: doctorsResult,
   };
 }
 
@@ -205,7 +207,7 @@ export async function getActivityLogs(role: AppUser['role']) {
     .from('user_activity')
     .select('*,users(full_name,email,role)')
     .order('created_at', { ascending: false })
-    .limit(100);
+    .limit(250);
   if (error) throw new Error(error.message);
 
   const logs = (data ?? []) as UserActivity[];

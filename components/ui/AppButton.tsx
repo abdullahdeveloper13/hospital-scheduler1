@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, Text } from 'react-native';
+import { ActivityIndicator, Pressable, StyleProp, Text, ViewStyle } from 'react-native';
 import { colors, spacing, radius, typography } from '@constants/theme';
 
 interface Props {
@@ -8,9 +8,10 @@ interface Props {
   loading?: boolean;
   variant?: 'primary' | 'secondary' | 'ghost';
   disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
-export function AppButton({ title, onPress, loading = false, variant = 'primary', disabled = false }: Props) {
+export function AppButton({ title, onPress, loading = false, variant = 'primary', disabled = false, style }: Props) {
   const backgroundColor =
     variant === 'primary' ? colors.primary : variant === 'secondary' ? colors.secondary : 'transparent';
   const textColor = variant === 'ghost' ? colors.primary : '#FFFFFF';
@@ -19,13 +20,16 @@ export function AppButton({ title, onPress, loading = false, variant = 'primary'
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
-      style={{
+      style={[
+        {
         backgroundColor,
         borderRadius: radius.lg,
         paddingVertical: spacing.md,
         alignItems: 'center',
         opacity: disabled ? 0.6 : 1,
-      }}
+        },
+        style,
+      ]}
     >
       {loading ? (
         <ActivityIndicator color={textColor} />

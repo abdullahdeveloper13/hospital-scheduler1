@@ -59,17 +59,13 @@ Deno.serve(async (req) => {
       throw new Error(createError?.message ?? 'User could not be created.');
     }
 
-    const { error: upsertError } = await adminClient.from('users').upsert({
+    await upsertUserProfile(adminClient, {
       id: created.user.id,
       email,
       full_name: fullName,
       role: 'patient',
       updated_at: new Date().toISOString(),
     });
-
-    if (upsertError) {
-      throw new Error(upsertError.message);
-    }
 
     await adminClient.from('user_activity').insert({
       user_id: created.user.id,
@@ -78,12 +74,38 @@ Deno.serve(async (req) => {
     });
 
     return new Response(JSON.stringify({ userId: created.user.id }), {
+      status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (error) {
     return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }), {
-      status: 400,
+      status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 });
+
+async function upsertUserProfile(
+  adminClient: ReturnType<typeof createClient>,
+  profile: {
+    id: string;
+    email: string;
+    full_name: string;
+    role: 'patient' | 'doctor' | 'admin' | 'superadmin';
+    updated_at: string;
+  }
+) {
+  let lastError: unknown = null;
+
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    const { error } = await adminClient.from('users').upsert(profile, { onConflict: 'id' });
+    if (!error) {
+      return;
+    }
+
+    lastError = error;
+    await new Promise((resolve) => setTimeout(resolve, attempt * 200));
+  }
+
+  throw new Error(lastError instanceof Error ? lastError.message : 'Unable to create the user profile.');
+}

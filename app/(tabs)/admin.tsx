@@ -164,7 +164,7 @@ export default function AdminTab() {
 
   return (
     <DashboardLayout>
-      <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.xl }}>
+      <View style={{ gap: spacing.md }}>
         <Metric label="Users" value={users.length} />
         <Metric label="Recent activity" value={activities.length} />
       </View>
@@ -286,7 +286,9 @@ function UserTableSection({
     <View style={panelStyle}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.md }}>
         <Text style={sectionTitleStyle}>{title}</Text>
-        {action ? <AppButton title={action.label} onPress={() => onActionPress(action.modal)} /> : null}
+        {action ? (
+          <AppButton title={action.label} onPress={() => onActionPress(action.modal)} style={actionButtonStyle} />
+        ) : null}
       </View>
       {loading ? (
         <Text style={mutedStyle}>Loading {title.toLowerCase()}...</Text>
@@ -371,6 +373,17 @@ const panelStyle = {
   padding: spacing.lg,
   borderWidth: 1,
   borderColor: '#E2E8F0',
+} as const;
+
+const actionButtonStyle = {
+  borderRadius: 18,
+  paddingHorizontal: spacing.lg,
+  paddingVertical: spacing.sm,
+  shadowColor: '#1D4ED8',
+  shadowOpacity: 0.12,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 2,
 } as const;
 
 const sectionTitleStyle = {

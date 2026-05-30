@@ -90,13 +90,11 @@ export interface DiseaseCategory {
 }
 
 export interface Disease {
-  id: string;
-  category_id: string;
-  name: string;
-  symptoms: string[];
-  description: string;
-  recommended_specialization?: string | null;
-  disease_categories?: Pick<DiseaseCategory, 'name'> | null;
+  id: number;
+  category: string;
+  disease_name: string;
+  symptoms: string;
+  created_at?: string | null;
 }
 
 export interface HelpTicket {

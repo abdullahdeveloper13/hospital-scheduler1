@@ -66,7 +66,7 @@ export default function DoctorSignupScreen() {
         rating: values.rating,
         reviewCount: values.reviewCount,
       });
-      showToast({ type: 'success', title: 'Doctor account created', message: 'Check your email to confirm your account.' });
+      showToast({ type: 'success', title: 'Doctor account created', message: 'Your account is ready. Please sign in.' });
       router.replace('/(auth)/login');
     } catch (error: any) {
       showToast({ type: 'error', title: 'Doctor signup failed', message: error.message ?? 'Please try again.' });

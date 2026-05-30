@@ -31,7 +31,6 @@ export async function signUp(input: SignUpInput) {
         full_name: input.fullName,
         role: input.role,
       },
-      emailRedirectTo: 'hospitalscheduler://auth/callback',
     },
   });
 
@@ -40,13 +39,13 @@ export async function signUp(input: SignUpInput) {
   }
 
   if (data.user) {
-    await syncCurrentUserProfile({
-      id: data.user.id,
+    await syncUserProfile({
+      userId: data.user.id,
       email: input.email,
       fullName: input.fullName,
       role: input.role,
+      action: 'signed_up',
     });
-    await logActivity(data.user.id, 'signed_up');
   }
 
   return data;
@@ -127,13 +126,13 @@ export async function signIn(email: string, password: string) {
   }
 
   if (data.user) {
-    await syncCurrentUserProfile({
-      id: data.user.id,
+    await syncUserProfile({
+      userId: data.user.id,
       email: data.user.email ?? email,
       fullName: (data.user.user_metadata?.full_name as string) ?? email.split('@')[0],
       role: ((data.user.user_metadata?.role as UserRole | undefined) ?? 'patient') as UserRole,
+      action: 'signed_in',
     });
-    await logActivity(data.user.id, 'signed_in');
   }
 
   return data;
@@ -141,12 +140,6 @@ export async function signIn(email: string, password: string) {
 
 export async function signOut() {
   assertSupabaseConfigured();
-
-  const { data } = await supabase.auth.getUser();
-  const userId = data.user?.id;
-  if (userId) {
-    await logActivity(userId, 'signed_out');
-  }
 
   const { error } = await supabase.auth.signOut();
   if (error) {
@@ -189,37 +182,23 @@ function assertSupabaseConfigured() {
   }
 }
 
-async function syncCurrentUserProfile(input: {
-  id: string;
-  email: string;
-  fullName: string;
-  role: UserRole;
-}) {
-  const { error } = await supabase.from('users').upsert(
-    {
-      id: input.id,
+async function syncUserProfile(input: { userId: string; email: string; fullName: string; role: UserRole; action: string }) {
+  const { data, error } = await supabase.functions.invoke('sync-user-profile', {
+    body: {
+      userId: input.userId,
       email: input.email,
-      full_name: input.fullName,
+      fullName: input.fullName,
       role: input.role,
-      updated_at: new Date().toISOString(),
+      action: input.action,
     },
-    { onConflict: 'id' }
-  );
-
-  if (error) {
-    console.warn('Profile sync failed:', error.message);
-  }
-}
-
-async function logActivity(userId: string, action: string) {
-  const { data: profile } = await supabase.from('users').select('role').eq('id', userId).single();
-  const { error } = await supabase.from('user_activity').insert({
-    user_id: userId,
-    action,
-    metadata: { actor_role: profile?.role ?? null },
   });
 
   if (error) {
-    console.warn('Activity log failed:', error.message);
+    console.warn('User profile sync skipped:', error.message);
+    return;
+  }
+
+  if (data?.error) {
+    console.warn('User profile sync skipped:', data.error);
   }
 }

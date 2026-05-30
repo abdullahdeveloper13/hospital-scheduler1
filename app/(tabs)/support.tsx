@@ -51,7 +51,7 @@ export default function SupportTab() {
   });
 
   return (
-    <DashboardLayout title="Help & Support">
+    <DashboardLayout>
       {!isStaff && (
         <View style={{ marginBottom: spacing.xl }}>
           <Text style={{ color: colors.textPrimary, fontFamily: typography.headingSemiBold, fontSize: 20, marginBottom: spacing.md }}>

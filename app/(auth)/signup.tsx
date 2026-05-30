@@ -40,7 +40,7 @@ export default function SignupScreen() {
         fullName: values.fullName,
         role: 'patient',
       });
-      showToast({ type: 'success', title: 'Account created', message: 'Check your email to verify your account.' });
+      showToast({ type: 'success', title: 'Account created', message: 'Your account is ready. Please sign in.' });
       router.replace('/(auth)/login');
     } catch (error: any) {
       showToast({ type: 'error', title: 'Signup failed', message: error.message ?? 'Please try again.' });

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -16,8 +16,8 @@ export function DashboardLayout({ title, children }: { title?: string; children:
   const signOut = useSignOut();
   const { width } = useWindowDimensions();
   const [profileOpen, setProfileOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(width >= 900);
-  const sidebarWidth = React.useRef(new Animated.Value(width >= 900 ? 220 : 0)).current;
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sidebarTranslateX = React.useRef(new Animated.Value(-260)).current;
 
   const unread = useQuery({
     queryKey: ['unread-notifications', user?.id],
@@ -25,13 +25,18 @@ export function DashboardLayout({ title, children }: { title?: string; children:
     queryFn: () => getUnreadNotificationCount(user!.id),
   });
 
+  useEffect(() => {
+    sidebarTranslateX.setValue(-260);
+    setSidebarOpen(false);
+  }, [sidebarTranslateX, width]);
+
   const toggleSidebar = () => {
     const next = !sidebarOpen;
     setSidebarOpen(next);
-    Animated.timing(sidebarWidth, {
-      toValue: next ? 220 : 0,
+    Animated.timing(sidebarTranslateX, {
+      toValue: next ? 0 : -260,
       duration: 220,
-      useNativeDriver: false,
+      useNativeDriver: true,
     }).start();
   };
 
@@ -39,39 +44,56 @@ export function DashboardLayout({ title, children }: { title?: string; children:
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, overflow: 'hidden' }}>
-      <View style={{ flex: 1, flexDirection: 'row', overflow: 'hidden' }}>
+      <View style={{ flex: 1, overflow: 'hidden' }}>
         <Animated.View
           style={{
-            width: sidebarWidth,
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 260,
             overflow: 'hidden',
-            borderRightWidth: width >= 900 ? 1 : 0,
+            borderRightWidth: 1,
             borderRightColor: '#E2E8F0',
             backgroundColor: colors.card,
+            zIndex: 20,
+            transform: [{ translateX: sidebarTranslateX }],
+            elevation: 6,
           }}
         >
-          <View style={{ padding: spacing.lg, gap: spacing.lg }}>
+          <View style={{ padding: spacing.lg, gap: spacing.md, paddingTop: spacing.xxl }}>
             <BrandLogo compact />
             {getSidebarLinks(user?.role).map((item, index) => (
               <Pressable
                 key={`${item.label}-${index}`}
                 onPress={() => {
                   router.push(item.href as any);
-                  if (width < 900) {
-                    setSidebarOpen(false);
-                    Animated.timing(sidebarWidth, {
-                      toValue: 0,
-                      duration: 220,
-                      useNativeDriver: false,
-                    }).start();
-                  }
+                  setSidebarOpen(false);
+                  Animated.timing(sidebarTranslateX, {
+                    toValue: -260,
+                    duration: 220,
+                    useNativeDriver: true,
+                  }).start();
                 }}
-                style={{ paddingVertical: spacing.sm }}
+                style={({ pressed }) => ({
+                  paddingVertical: spacing.md,
+                  paddingHorizontal: spacing.md,
+                  borderRadius: radius.md,
+                  backgroundColor: pressed ? '#F1F5F9' : 'transparent',
+                })}
               >
-                <Text style={{ color: colors.textPrimary, fontFamily: typography.bodyMedium }}>{item.label}</Text>
+                <Text style={{ color: colors.textPrimary, fontFamily: typography.bodyMedium, fontSize: 16 }}>{item.label}</Text>
               </Pressable>
             ))}
           </View>
         </Animated.View>
+
+        {sidebarOpen ? (
+          <Pressable
+            onPress={toggleSidebar}
+            style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.28)', zIndex: 10 }}
+          />
+        ) : null}
 
         <View style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
           <View
@@ -88,7 +110,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minWidth: 0 }}>
               <Pressable onPress={toggleSidebar} hitSlop={10}>
-                <Ionicons name={sidebarOpen ? 'chevron-back-circle' : 'menu'} size={30} color={colors.textSecondary} />
+                <Ionicons name={sidebarOpen ? 'close' : 'menu'} size={30} color={colors.textSecondary} />
               </Pressable>
               {title ? (
                 <Text numberOfLines={1} style={{ color: colors.textPrimary, fontFamily: typography.headingSemiBold, fontSize: 30 }}>
@@ -131,10 +153,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
             </View>
           </View>
 
-          <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.sm, maxWidth: 1200, width: '100%', alignSelf: 'center' }}
-          >
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.sm, maxWidth: 1200, width: '100%', alignSelf: 'center' }}>
             {children}
           </ScrollView>
         </View>
