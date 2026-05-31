@@ -31,8 +31,8 @@ export async function getAdminDashboard(role: AppUser['role']) {
       ? rawActivities
       : rawActivities.filter((activity) => {
           const actor = Array.isArray(activity.users) ? activity.users[0] : activity.users;
-          return actor?.role === 'patient' || actor?.role === 'doctor';
-        });
+          return !actor || actor.role === 'patient' || actor.role === 'doctor';
+      });
 
   return {
     users: (usersResult.data ?? []) as AppUser[],

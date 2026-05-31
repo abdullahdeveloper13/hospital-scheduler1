@@ -11,6 +11,11 @@ export async function sendMessage(input: {
   if (error) {
     throw new Error(error.message);
   }
+  await supabase.from('user_activity').insert({
+    user_id: input.sender_id,
+    action: 'chat_message_sent',
+    metadata: { chat_id: input.chat_id },
+  });
   return data as ChatMessage;
 }
 

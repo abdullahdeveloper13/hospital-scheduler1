@@ -23,14 +23,12 @@ interface DoctorSignUpInput extends SignUpInput {
 export async function signUp(input: SignUpInput) {
   assertSupabaseConfigured();
 
-  const { data, error } = await supabase.auth.signUp({
-    email: input.email,
-    password: input.password,
-    options: {
-      data: {
-        full_name: input.fullName,
-        role: input.role,
-      },
+  const { data, error } = await supabase.functions.invoke('signup-user', {
+    body: {
+      email: input.email,
+      password: input.password,
+      fullName: input.fullName,
+      role: input.role,
     },
   });
 
@@ -38,14 +36,8 @@ export async function signUp(input: SignUpInput) {
     throw new Error(error.message);
   }
 
-  if (data.user) {
-    await syncUserProfile({
-      userId: data.user.id,
-      email: input.email,
-      fullName: input.fullName,
-      role: input.role,
-      action: 'signed_up',
-    });
+  if (data?.error) {
+    throw new Error(data.error);
   }
 
   return data;
@@ -122,16 +114,14 @@ export async function signIn(email: string, password: string) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
+    await logActivity(null, 'signin_failed', { email, error: error.message });
     throw new Error(error.message);
   }
 
   if (data.user) {
-    await syncUserProfile({
-      userId: data.user.id,
+    await logActivity(data.user.id, 'signed_in', {
       email: data.user.email ?? email,
-      fullName: (data.user.user_metadata?.full_name as string) ?? email.split('@')[0],
-      role: ((data.user.user_metadata?.role as UserRole | undefined) ?? 'patient') as UserRole,
-      action: 'signed_in',
+      role: (data.user.user_metadata?.role as string) ?? 'patient',
     });
   }
 
@@ -182,23 +172,16 @@ function assertSupabaseConfigured() {
   }
 }
 
-async function syncUserProfile(input: { userId: string; email: string; fullName: string; role: UserRole; action: string }) {
-  const { data, error } = await supabase.functions.invoke('sync-user-profile', {
+async function logActivity(userId: string | null, action: string, metadata: Record<string, unknown> = {}) {
+  const { error } = await supabase.functions.invoke('log-activity', {
     body: {
-      userId: input.userId,
-      email: input.email,
-      fullName: input.fullName,
-      role: input.role,
-      action: input.action,
+      userId,
+      action,
+      metadata,
     },
   });
 
   if (error) {
-    console.warn('User profile sync skipped:', error.message);
-    return;
-  }
-
-  if (data?.error) {
-    console.warn('User profile sync skipped:', data.error);
+    console.warn('Activity log skipped:', error.message);
   }
 }

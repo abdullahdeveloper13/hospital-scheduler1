@@ -191,12 +191,15 @@ export default function AdminTab() {
                 <TableHeader columns={['User', 'Email', 'Action', 'Metadata', 'Time']} />
                 {activities.map((activity) => {
                   const actor = Array.isArray(activity.users) ? activity.users[0] : activity.users;
+                  const metadataEmail = getMetadataText(activity.metadata, 'email');
+                  const actorName = actor?.full_name ?? metadataEmail ?? 'System';
+                  const actorEmail = actor?.email ?? metadataEmail ?? '-';
                   return (
                     <TableRow
                       key={activity.id}
                       columns={[
-                        actor?.full_name ?? 'Unknown user',
-                        actor?.email ?? '-',
+                        actorName,
+                        actorEmail,
                         activity.action.replace(/_/g, ' '),
                         formatMetadata(activity.metadata),
                         formatDate(activity.created_at),
@@ -364,6 +367,11 @@ function formatMetadata(metadata: Record<string, unknown> | null | undefined) {
     .slice(0, 2)
     .map(([key, value]) => `${key}: ${String(value)}`)
     .join(' | ');
+}
+
+function getMetadataText(metadata: Record<string, unknown> | null | undefined, key: string) {
+  const value = metadata?.[key];
+  return typeof value === 'string' && value.trim() ? value : null;
 }
 
 const panelStyle = {

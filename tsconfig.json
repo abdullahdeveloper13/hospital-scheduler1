@@ -44,13 +44,20 @@
     "nativewind-env.d.ts",
     "app/**/*.ts",
     "app/**/*.tsx",
-    "components/ui/**/*.ts",
-    "components/ui/**/*.tsx",
-    "constants/theme.ts",
-    "hooks/useAuthSession.ts",
-    "services/supabase*.ts",
-    "store/useSessionStore.ts",
-    "supabase/client.ts",
-    "types/domain.ts"
+    "components/**/*.ts",
+    "components/**/*.tsx",
+    "constants/**/*.ts",
+    "hooks/**/*.ts",
+    "services/**/*.ts",
+    "store/**/*.ts",
+    "supabase/**/*.ts",
+    "types/**/*.ts",
+    "utils/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".expo",
+    "dist",
+    "build"
   ]
 }

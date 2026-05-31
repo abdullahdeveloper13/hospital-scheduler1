@@ -35,8 +35,19 @@ serve(async (req) => {
     });
 
     if (error) {
+      await supabase.from('user_activity').insert({
+        user_id: body.patient_id ?? null,
+        action: 'appointment_failed',
+        metadata: { error: error.message, doctor_id: body.doctor_id, starts_at: body.starts_at },
+      });
       return new Response(JSON.stringify({ error: error.message }), { status: 400 });
     }
+
+    await supabase.from('user_activity').insert({
+      user_id: body.patient_id ?? null,
+      action: 'appointment_scheduled',
+      metadata: { appointment_id: data, doctor_id: body.doctor_id, starts_at: body.starts_at, ends_at: body.ends_at },
+    });
 
     return new Response(JSON.stringify({ appointmentId: data }), {
       status: 200,

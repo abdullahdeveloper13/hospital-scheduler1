@@ -1,0 +1,15 @@
+.env
+.env.*
+*.md
+!README.md
+
+node_modules/
+.expo/
+.expo-shared/
+dist/
+build/
+coverage/
+
+*.log
+*.tmp
+*.cache
