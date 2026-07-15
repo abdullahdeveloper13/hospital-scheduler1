@@ -91,9 +91,16 @@ export interface DiseaseCategory {
 
 export interface Disease {
   id: number;
-  category: string;
-  disease_name: string;
-  symptoms: string;
+  category: string | null;
+  disease_name: string | null;
+  symptoms: string | null;
+  causes: string | null;
+  prevention: string | null;
+  treatments: string | null;
+  risk_factors: string | null;
+  body_system: string | null;
+  severity: string | null;
+  icd10_code: string | null;
   created_at?: string | null;
 }
 

@@ -133,17 +133,9 @@ export async function markNotificationRead(id: string) {
 }
 
 export async function getDiseases() {
-  const [diseasesResult, doctorsResult] = await Promise.all([
-    supabase
-      .from('diseases')
-      .select('id,category,disease_name,symptoms,created_at')
-      .order('category', { ascending: true })
-      .order('disease_name', { ascending: true }),
-    getDoctors(),
-  ]);
-  if (diseasesResult.error) throw new Error(diseasesResult.error.message);
+  const [diseasesResult, doctorsResult] = await Promise.all([fetchDiseases(), getDoctors()]);
   return {
-    diseases: (diseasesResult.data ?? []) as Disease[],
+    diseases: diseasesResult,
     doctors: doctorsResult,
   };
 }
@@ -239,4 +231,39 @@ async function notifyAdmins(title: string, body: string) {
 
 async function logActivity(userId: string, action: string, metadata: Record<string, unknown> = {}) {
   await supabase.from('user_activity').insert({ user_id: userId, action, metadata });
+}
+
+async function fetchDiseases() {
+  const { data, error } = await supabase
+    .from('diseases')
+    .select('id,category,disease_name,symptoms,causes,prevention,treatments,risk_factors,body_system,severity,icd10_code,created_at')
+    .order('category', { ascending: true, nullsLast: true })
+    .order('disease_name', { ascending: true, nullsLast: true });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return normalizeDiseases(data ?? []);
+}
+
+function normalizeDiseases(rows: any[]): Disease[] {
+  return rows.map((row) => {
+    const symptoms = Array.isArray(row.symptoms) ? row.symptoms.join(', ') : row.symptoms ?? null;
+
+    return {
+      id: Number(row.id),
+      category: row.category ?? null,
+      disease_name: row.disease_name ?? null,
+      symptoms,
+      causes: row.causes ?? null,
+      prevention: row.prevention ?? null,
+      treatments: row.treatments ?? null,
+      risk_factors: row.risk_factors ?? null,
+      body_system: row.body_system ?? null,
+      severity: row.severity ?? null,
+      icd10_code: row.icd10_code ?? null,
+      created_at: row.created_at ?? null,
+    } satisfies Disease;
+  });
 }

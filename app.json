@@ -28,7 +28,8 @@
     ],
     "extra": {
       "supabaseUrl": "https://wwfakuvwixuelkydtgen.supabase.co",
-      "supabaseAnonKey": "YOUR_SUPABASE_ANON_KEY"
+      "supabaseAnonKey": "YOUR_SUPABASE_ANON_KEY",
+      "appUrl": "https://your-production-domain.com"
     }
   }
 }

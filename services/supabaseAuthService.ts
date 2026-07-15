@@ -1,4 +1,5 @@
 import { isSupabaseConfigured, supabase, supabaseConfigError } from '@supabase/client';
+import * as Linking from 'expo-linking';
 import type { UserRole } from '@app-types/domain';
 
 interface SignUpInput {
@@ -23,24 +24,53 @@ interface DoctorSignUpInput extends SignUpInput {
 export async function signUp(input: SignUpInput) {
   assertSupabaseConfigured();
 
-  const { data, error } = await supabase.functions.invoke('signup-user', {
-    body: {
+  try {
+    const { data, error } = await supabase.functions.invoke('signup-user', {
+      body: {
+        email: input.email,
+        password: input.password,
+        fullName: input.fullName,
+        role: input.role,
+      },
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    if (data?.error) {
+      throw new Error(data.error);
+    }
+
+    return data;
+  } catch (error) {
+    const fallback = await supabase.auth.signUp({
       email: input.email,
       password: input.password,
-      fullName: input.fullName,
-      role: input.role,
-    },
-  });
+      options: {
+        data: {
+          full_name: input.fullName,
+          role: input.role,
+        },
+      },
+    });
 
-  if (error) {
-    throw new Error(error.message);
+    if (fallback.error || !fallback.data.user) {
+      throw new Error(fallback.error?.message ?? (error instanceof Error ? error.message : 'Unable to create account.'));
+    }
+
+    await supabase.functions.invoke('sync-user-profile', {
+      body: {
+        userId: fallback.data.user.id,
+        email: input.email,
+        fullName: input.fullName,
+        role: input.role,
+        action: 'signup_fallback',
+      },
+    });
+
+    return fallback.data;
   }
-
-  if (data?.error) {
-    throw new Error(data.error);
-  }
-
-  return data;
 }
 
 export async function signUpDoctor(input: DoctorSignUpInput) {
@@ -141,7 +171,7 @@ export async function sendPasswordReset(email: string) {
   assertSupabaseConfigured();
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: 'hospitalscheduler://reset-password',
+    redirectTo: getPasswordResetRedirectUrl(),
   });
   if (error) {
     throw new Error(error.message);
@@ -184,4 +214,21 @@ async function logActivity(userId: string | null, action: string, metadata: Reco
   if (error) {
     console.warn('Activity log skipped:', error.message);
   }
+}
+
+function getPasswordResetRedirectUrl() {
+  const configuredUrl =
+    (process.env.EXPO_PUBLIC_APP_URL as string | undefined) ??
+    (process.env.EXPO_PUBLIC_WEB_URL as string | undefined) ??
+    (Constants.expoConfig?.extra?.appUrl as string | undefined) ??
+    (Constants.expoConfig?.extra?.webUrl as string | undefined) ??
+    undefined;
+
+  const localUrl = Linking.createURL('/reset-password');
+
+  if (configuredUrl) {
+    return configuredUrl.replace(/\/$/, '') + '/reset-password';
+  }
+
+  return localUrl;
 }
