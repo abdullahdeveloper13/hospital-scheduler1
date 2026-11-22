@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
       throw new Error('Action is required.');
     }
 
-    const { error } = await adminClient.from('user_activity').insert({
+    const { error } = await adminClient.from('activity_logs').insert({
       user_id: userId,
       action,
       metadata,

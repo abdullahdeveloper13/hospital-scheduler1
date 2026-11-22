@@ -219,7 +219,7 @@ export const getStatusColor = (status: string): string => {
     case 'in-progress':
       return COLORS.accent;
     default:
-      return COLORS.gray500;
+      return COLORS.textSecondary;
   }
 };
 

@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Animated, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing, typography } from '@constants/theme';
 
 type ToastType = 'success' | 'error' | 'info';
@@ -16,20 +18,21 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-const typeColor: Record<ToastType, string> = {
-  success: colors.success,
-  error: colors.danger,
-  info: colors.primary,
+const tone: Record<ToastType, { accent: string; bg: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  success: { accent: colors.success, bg: colors.successSoft, icon: 'checkmark-circle' },
+  error: { accent: colors.danger, bg: colors.dangerSoft, icon: 'alert-circle' },
+  info: { accent: colors.primary, bg: colors.primarySoft, icon: 'information-circle' },
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<ToastState | null>(null);
-  const translateY = useRef(new Animated.Value(-120)).current;
+  const translateY = useRef(new Animated.Value(-140)).current;
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const hideToast = useCallback(() => {
     Animated.timing(translateY, {
-      toValue: -120,
+      toValue: -140,
       duration: 180,
       useNativeDriver: true,
     }).start(() => setToast(null));
@@ -49,7 +52,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         useNativeDriver: true,
       }).start();
 
-      timeoutRef.current = setTimeout(hideToast, 3200);
+      timeoutRef.current = setTimeout(hideToast, 3400);
     },
     [hideToast, translateY]
   );
@@ -66,33 +69,39 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             position: 'absolute',
             left: spacing.lg,
             right: spacing.lg,
-            top: spacing.xl,
+            top: insets.top + spacing.md,
             zIndex: 50,
             transform: [{ translateY }],
           }}
         >
           <View
             style={{
-              borderLeftWidth: 5,
-              borderLeftColor: typeColor[toast.type],
-              backgroundColor: '#FFFFFF',
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: spacing.sm,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderLeftWidth: 4,
+              borderLeftColor: tone[toast.type].accent,
               borderRadius: radius.md,
               padding: spacing.md,
-              shadowColor: '#0F172A',
-              shadowOpacity: 0.12,
-              shadowRadius: 14,
-              shadowOffset: { width: 0, height: 8 },
-              elevation: 6,
+              maxWidth: 560,
+              width: '100%',
+              alignSelf: 'center',
             }}
           >
-            {!!toast.title && (
-              <Text style={{ color: colors.textPrimary, fontFamily: typography.headingSemiBold, fontSize: 15 }}>
-                {toast.title}
+            <Ionicons name={tone[toast.type].icon} size={20} color={tone[toast.type].accent} />
+            <View style={{ flex: 1 }}>
+              {!!toast.title && (
+                <Text style={{ color: colors.textPrimary, fontFamily: typography.headingSemiBold, fontSize: 14 }}>
+                  {toast.title}
+                </Text>
+              )}
+              <Text style={{ color: colors.textSecondary, fontFamily: typography.bodyRegular, fontSize: 13, marginTop: 1 }}>
+                {toast.message}
               </Text>
-            )}
-            <Text style={{ color: colors.textSecondary, fontFamily: typography.bodyRegular, marginTop: 2 }}>
-              {toast.message}
-            </Text>
+            </View>
           </View>
         </Animated.View>
       ) : null}

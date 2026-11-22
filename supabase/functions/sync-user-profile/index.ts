@@ -41,6 +41,7 @@ Deno.serve(async (req) => {
 
     await insertActivityWithRetry(adminClient, {
       user_id: userId,
+      actor_role: role,
       action,
       metadata: { source: 'client_sync', role },
     });
@@ -84,7 +85,7 @@ async function insertActivityWithRetry(adminClient: ReturnType<typeof createClie
   let lastError: unknown = null;
 
   for (let attempt = 1; attempt <= 5; attempt += 1) {
-    const { error } = await adminClient.from('user_activity').insert(activity);
+    const { error } = await adminClient.from('activity_logs').insert(activity);
     if (!error) {
       return;
     }

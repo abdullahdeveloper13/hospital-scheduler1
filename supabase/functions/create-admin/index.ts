@@ -81,10 +81,13 @@ Deno.serve(async (req) => {
       updated_at: new Date().toISOString(),
     });
 
-    await adminClient.from('user_activity').insert({
-      user_id: created.user.id,
+    await adminClient.from('activity_logs').insert({
+      user_id: requesterData.user.id,
+      actor_role: 'superadmin',
       action: 'admin_created',
-      metadata: { created_by: requesterData.user.id },
+      entity_type: 'admin',
+      entity_id: created.user.id,
+      metadata: { created_user_id: created.user.id, email },
     });
 
     return new Response(JSON.stringify({ userId: created.user.id }), {

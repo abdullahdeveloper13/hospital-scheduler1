@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useSessionBootstrap } from '@hooks/useAuthSession';
 import { ToastProvider } from '@components/ui/Toast';
+import { colors } from '@constants/theme';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -13,6 +14,7 @@ const queryClient = new QueryClient({
       staleTime: 1000 * 60,
       gcTime: 1000 * 60 * 10,
       retry: 1,
+      refetchOnWindowFocus: false,
     },
   },
 });
@@ -23,9 +25,19 @@ function RootContent() {
   return (
     <>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+          animation: 'fade',
+        }}
+      >
+        <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="patient" />
+        <Stack.Screen name="doctor" />
+        <Stack.Screen name="admin" />
+        <Stack.Screen name="support" />
       </Stack>
     </>
   );

@@ -1,57 +1,72 @@
 import React from 'react';
 import { Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors, radius, spacing, typography } from '@constants/theme';
 
-export function BrandLogo({ compact = false }: { compact?: boolean }) {
+export function BrandLogo({ compact = false, light = false }: { compact?: boolean; light?: boolean }) {
+  const markSize = compact ? 42 : 52;
+
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <View
+      <LinearGradient
+        colors={[colors.primary, colors.secondary]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
         style={{
-          width: compact ? 44 : 56,
-          height: compact ? 44 : 56,
+          width: markSize,
+          height: markSize,
           borderRadius: radius.md,
-          backgroundColor: colors.primary,
           alignItems: 'center',
           justifyContent: 'center',
-          shadowColor: colors.primary,
-          shadowOpacity: 0.22,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 5,
         }}
       >
-        <View
-          style={{
-            width: compact ? 24 : 30,
-            height: compact ? 24 : 30,
-            borderRadius: radius.sm,
-            backgroundColor: '#FFFFFF',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <View style={{ width: compact ? 5 : 6, height: compact ? 18 : 22, borderRadius: 3, backgroundColor: colors.secondary }} />
+        <View style={{ width: markSize * 0.5, height: markSize * 0.5, alignItems: 'center', justifyContent: 'center' }}>
           <View
             style={{
               position: 'absolute',
-              width: compact ? 18 : 22,
-              height: compact ? 5 : 6,
+              width: markSize * 0.16,
+              height: markSize * 0.5,
               borderRadius: 3,
-              backgroundColor: colors.secondary,
+              backgroundColor: colors.white,
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              width: markSize * 0.5,
+              height: markSize * 0.16,
+              borderRadius: 3,
+              backgroundColor: colors.white,
             }}
           />
         </View>
-      </View>
-      {!compact && (
+      </LinearGradient>
+
+      {!compact ? (
         <View>
-          <Text style={{ color: colors.textPrimary, fontFamily: typography.headingBold, fontSize: 24 }}>
+          <Text
+            style={{
+              color: light ? colors.white : colors.textPrimary,
+              fontFamily: typography.headingBold,
+              fontSize: 23,
+              letterSpacing: -0.4,
+            }}
+          >
             CareSlot
           </Text>
-          <Text style={{ color: colors.textSecondary, fontFamily: typography.bodyRegular, marginTop: 1 }}>
+          <Text
+            style={{
+              color: light ? 'rgba(255,255,255,0.75)' : colors.textSecondary,
+              fontFamily: typography.bodyRegular,
+              fontSize: 12,
+              marginTop: 1,
+              letterSpacing: 0.3,
+            }}
+          >
             Hospital Scheduler
           </Text>
         </View>
-      )}
+      ) : null}
     </View>
   );
 }
